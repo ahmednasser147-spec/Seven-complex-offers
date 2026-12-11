@@ -1080,11 +1080,11 @@ function fillUnits(){
   if(!codes.length){
     sel.innerHTML = '<option value="">— مفيش وحدات مسجّلة للمبنى '+b+' على الدور ده —</option>';
     $('useHint').textContent = 'استخدام هذا الدور: ' + currentUse();
-    showFloor(); movePin(); return;
+    showFloor(); movePin(); autofillFromSheet(); return;
   }
   sel.innerHTML = '<option value="">— اختار الوحدة —</option>' + codes.map(c=>{ const s=getUnitData(c); const extra=(s&&s.price)?` · ${fmt(s.price)}`:''; const sold=(s&&/sold|مباع|محجوز|reserved/i.test(s.status||''))?' 🔴':''; return `<option value="${c}">${c}${extra}${sold}</option>`; }).join('');
   $('useHint').textContent = 'استخدام هذا الدور: ' + currentUse();
-  showFloor(); movePin();
+  showFloor(); movePin(); autofillFromSheet();
 }
 
 function showFloor(){
@@ -1620,23 +1620,35 @@ async function loadSheet(url){
   }
 }
 
+/* write one field from unit data, or blank it when the unit has no value.
+   Never leave the previous unit's number standing: a price typed for one unit
+   must not follow you to the next one (it would reach that unit's schedule and PDF). */
+function setUnitField(id,val){
+  const el=$(id); if(!el) return;
+  if(val){ el.value=val; el.classList.add('from-sheet'); }
+  else { el.value=''; el.classList.remove('from-sheet'); }
+}
+function clearUnitFields(){
+  setUnitField('areaInt',0); setUnitField('areaExt',0); setUnitField('price',0);
+  updateAreaTotal();
+}
 function autofillFromSheet(){
   const c=$('unit').value, pick=$('sheetPick');
-  if(!c){ if(pick){ pick.className='sheet-pick'; pick.textContent=''; } updateAreaTotal(); return; }
+  if(!c){ if(pick){ pick.className='sheet-pick'; pick.textContent=''; } clearUnitFields(); renderTable(); return; }
   const s=getUnitData(c);
   if(s){
-    if(s.intArea){ $('areaInt').value=s.intArea; }
-    if(s.extArea){ $('areaExt').value=s.extArea; }
-    if(s.price){ $('price').value=s.price; }
-    $('areaInt').classList.add('from-sheet'); $('areaExt').classList.add('from-sheet'); $('price').classList.add('from-sheet');
+    setUnitField('areaInt', s.intArea);
+    setUnitField('areaExt', s.extArea);
+    setUnitField('price', s.price);
     updateAreaTotal();
     if(pick){ const tot=(s.intArea||0)+(s.extArea||0); pick.className='sheet-pick ok';
       pick.textContent='تلقائي من الجدول: '+(s.intArea?('داخلي '+fmt2(s.intArea)+' '):'')+(s.extArea?('+ خارجي '+fmt2(s.extArea)+' '):'')+(tot?('= '+fmt2(tot)+' م² · '):'')+'سعر '+fmt(s.price)+' ج.م'+(s.status?(' · '+s.status):''); }
     if(pick && !UNITS[$('floor').value][c]) pick.textContent += ' · 📍 الموقع على الرسمة غير محدّد';
     renderTable();
   }else{
-    $('areaInt').classList.remove('from-sheet'); $('areaExt').classList.remove('from-sheet'); $('price').classList.remove('from-sheet');
+    clearUnitFields();
     if(pick){ pick.className='sheet-pick warn'; pick.textContent='الوحدة دي مش موجودة في الجدول — اكتب المساحة والسعر يدوي'; }
+    renderTable();
   }
 }
 
